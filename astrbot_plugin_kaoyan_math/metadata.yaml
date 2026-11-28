@@ -1,0 +1,6 @@
+name: astrbot_plugin_kaoyan_math
+desc: 小金毛考研数学辅助——老大私聊发数学题照片自动进"学习模式"：看图→定位张宇30讲考点→deepseek-v4-pro按skill模板四段式解题。陪聊人格不受影响。
+author: gongxian
+version: 0.1.0
+repo: ""
+tags: []

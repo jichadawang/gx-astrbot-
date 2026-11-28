@@ -1,0 +1,5 @@
+name: astrbot_plugin_xiaojinmao_behavior
+description: 小金毛核心行为引擎 — 说话习惯学习 + 场景示例检索注入 → 全面替代 self-learning
+author: gongxian
+version: 0.2.0
+type: star

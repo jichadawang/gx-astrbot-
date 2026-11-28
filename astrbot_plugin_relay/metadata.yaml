@@ -1,0 +1,6 @@
+name: astrbot_plugin_relay
+desc: 转告回声（双向）：监听回复、合并转发汇报，按真实时序排序、完成后固定确认窗口
+author: gongxian
+version: 0.4.0
+repo: ""
+tags: []

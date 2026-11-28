@@ -1,0 +1,56 @@
+{
+    "reply_watchdog_bark_url": {
+        "description": "旧版消息超期 Bark 接口（已停用，超期记录供复盘）",
+        "type": "string",
+        "default": ""
+    },
+    "weather_location": {
+        "description": "小狗生活地天气位置名（不是用户定位），请填自己的城市",
+        "type": "string",
+        "default": ""
+    },
+    "weather_latitude": {
+        "description": "天气查询纬度（西青城区近似坐标）",
+        "type": "float",
+        "default": 0.0
+    },
+    "weather_longitude": {
+        "description": "天气查询经度（西青城区近似坐标）",
+        "type": "float",
+        "default": 0.0
+    },
+    "weather_proxy": {
+        "description": "天气备用代理，优先直连，留空只用直连",
+        "type": "string",
+        "default": ""
+    },
+    "enable_life_inject": {
+        "description": "✅ 注入「此刻在做什么 + 今日安排」",
+        "type": "bool",
+        "default": true,
+        "hint": "聊天时把小金毛当前活动/今日安排/天气/约定注入上下文，让它的话体现自己的生活。"
+    },
+    "enable_delayed_reply": {
+        "description": "💤 时间观延迟（忙碌时攒消息、到点统一回）",
+        "type": "bool",
+        "default": true,
+        "hint": "到了睡觉/午睡/外出/学习时段，先自然收尾再进入忙碌；忙碌中所有人消息攒着，到点(睡醒/忙完)统一一起回。关掉则永远秒回。考研拍题永远秒回不受影响。"
+    },
+    "enable_proactive": {
+        "description": "🐶 主动找主人 + 关怀",
+        "type": "bool",
+        "default": true,
+        "hint": "空闲时每隔 30-90 分钟主动找主人冒泡；连续没回会从第 2 次起改成温柔关怀「你在忙吗，等你回我」，不再问几次就挂那儿停掉。接管自 proactive_chat。"
+    },
+    "special_pct": {
+        "description": "🎲 特殊日概率 (%)",
+        "type": "int",
+        "default": 12,
+        "hint": "每天触发特殊日（感冒 / 和小白出去玩一整天 / 去水豚家）的概率。",
+        "slider": {
+            "min": 0,
+            "max": 40,
+            "step": 1
+        }
+    }
+}
