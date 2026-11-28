@@ -1171,22 +1171,6 @@ class XiaojinmaoMemoryPlugin(Star):
             target_id=str(target_id),
         )
 
-    def record_relay_dispatch(
-        self,
-        *,
-        relay_id: str,
-        sender_id: str,
-        target_id: str,
-        text: str,
-    ) -> None:
-        self.record_relay_event(
-            relay_id=relay_id,
-            stage="dispatched",
-            sender_id=sender_id,
-            target_id=target_id,
-            text=text,
-        )
-
     def record_relay_event(
         self,
         *,

@@ -153,65 +153,6 @@ class ImpulseEvaluationFormatError(ValueError):
     """A backend evaluator response was not a usable JSON object."""
 
 
-def _extract_impulse_evaluation_json(text: str) -> dict:
-    """Decode the first balanced JSON object without joining unrelated braces.
-
-    The evaluator is a structured classifier, but compatible model endpoints
-    occasionally wrap an otherwise valid object in a Markdown fence or append
-    prose.  This deliberately accepts only one balanced object and never logs
-    its contents, because the text can contain private conversation fragments.
-    """
-
-    cleaned = str(text or "").strip()
-    if not cleaned:
-        raise ImpulseEvaluationFormatError("empty completion")
-    if cleaned.startswith("```"):
-        first_newline = cleaned.find("\n")
-        if first_newline >= 0:
-            cleaned = cleaned[first_newline + 1 :].strip()
-        if cleaned.endswith("```"):
-            cleaned = cleaned[:-3].rstrip()
-
-    first_error: json.JSONDecodeError | None = None
-    for start, char in enumerate(cleaned):
-        if char != "{":
-            continue
-        depth = 0
-        in_string = False
-        escaped = False
-        for end in range(start, len(cleaned)):
-            current = cleaned[end]
-            if in_string:
-                if escaped:
-                    escaped = False
-                elif current == "\\":
-                    escaped = True
-                elif current == '"':
-                    in_string = False
-                continue
-            if current == '"':
-                in_string = True
-            elif current == "{":
-                depth += 1
-            elif current == "}":
-                depth -= 1
-                if depth == 0:
-                    candidate = cleaned[start : end + 1]
-                    try:
-                        decoded = json.loads(candidate)
-                    except json.JSONDecodeError as exc:
-                        first_error = first_error or exc
-                        break
-                    if not isinstance(decoded, dict):
-                        raise ImpulseEvaluationFormatError("JSON root is not an object")
-                    return decoded
-    if first_error is not None:
-        raise ImpulseEvaluationFormatError(
-            f"invalid JSON: {first_error.msg} at char {first_error.pos}"
-        ) from first_error
-    raise ImpulseEvaluationFormatError("no balanced JSON object")
-
-
 def _validate_impulse_evaluation_payload(data: dict) -> None:
     """Reject malformed classifier fields instead of silently guessing them."""
     try:
@@ -430,8 +371,6 @@ try:
 
     from .life_engine import (
         generate_schedule,
-        normalize_slots,
-        normalize_slots_with_reason,
         normalize_schedule_coverage,
         schedule_semantics_ok,
         get_current_state,
@@ -454,8 +393,6 @@ except ImportError:
 
     from life_engine import (
         generate_schedule,
-        normalize_slots,
-        normalize_slots_with_reason,
         normalize_schedule_coverage,
         schedule_semantics_ok,
         get_current_state,
@@ -573,8 +510,6 @@ RELATIONSHIP_RESIDUE_EPISODE_TTL_SEC = 18 * 60 * 60
 RELATIONSHIP_RESIDUE_DECAY_SEC = 20 * 60 * 60
 RELATIONSHIP_RESIDUE_MAX_EPISODES = 8
 MEDIUM_BUSY_PULSE_REACTION_WINDOW_SEC = 5 * 60
-MEDIUM_BUSY_CHAT_GRACE_MIN_SEC = 2 * 60
-MEDIUM_BUSY_CHAT_GRACE_MAX_SEC = 3 * 60
 MEDIUM_BUSY_PULSE_MIN_WAIT_SEC = 3 * 60
 MEDIUM_BUSY_PULSE_MAX_WAIT_SEC = 12 * 60
 UPCOMING_MEDIUM_BUSY_MIN_SEC = 60 * 60
@@ -839,7 +774,6 @@ QQ_WORLD_CONTEXT_MODE_DEFAULT = "shadow"
 QQ_WORLD_CONTEXT_MODES = {"shadow", "controlled"}
 QQ_WORLD_CONTEXT_MIN_TURNS = 4
 QQ_WORLD_CONTEXT_PROMOTION_VERSION = 1
-QQ_WORLD_STATE_SCHEMA_VERSION = 2
 QQ_WORLD_STATE_MAX_HYPOTHESES = 6
 QQ_WORLD_STATE_SUBJECTS = {"counterpart", "dog", "other_owner", "unknown"}
 QQ_WORLD_STATE_SOURCE_TURNS = 8
@@ -885,36 +819,6 @@ BACKGROUND_SIMPLE_PROVIDER_ID = "bedrock-mantle/deepseek.v3.2"
 
 # 表达模式池
 
-_MODE_HISTORY_MAX = 5
-
-_EXPRESSION_MODES = [
-    (
-        "分享",
-        2,
-        "freshness",
-        4,
-        4,
-        "你特别想跟TA说这个！憋不住的那种——短句噼里啪啦往外冒…",
-    ),
-    (
-        "撒娇黏人",
-        3,
-        "missing",
-        4,
-        4,
-        "你很想TA，黏糊糊的感觉。撒娇自然地叫TA，像个想主人的小狗。",
-    ),
-    ("延续话题", 3, "continuation", 3, 3, "刚才聊到一半的事你还想着，顺着接着说…"),
-    ("好奇询问", 3, "missing", 3, 3, "你有点好奇TA在干嘛…顺着问下去。"),
-    ("随口冒泡", 2, None, 0, 1, "像小孩子随口说的话…短句。"),
-    ("安静陪伴", 2, None, 0, 1, "就冒个泡，让TA知道你在。"),
-]
-
-
-SEND_RETRY_SEC = 5 * 60
-
-SEND_MAX_RETRY = 12
-
 BG_INTERVAL = 60
 
 # QQ 空间不是即时聊天出口。普通动态和特殊事件共用同一发布节奏，
@@ -935,8 +839,6 @@ QZONE_SPECIAL_PHASES = {
     "illness": {"recovery"},
 }
 
-CONFIRM_WINDOW_SEC = 5 * 60
-
 COOLDOWN_SEC = 30
 
 POST_DELAY_FOLLOWUP_SEC = 5 * 60
@@ -947,13 +849,6 @@ NIGHT_REASON_WEIGHTS = (0.72, 0.28)
 NIGHT_WAKE_MIN_SEC = 24 * 24 * 60 * 60
 NIGHT_WAKE_MAX_SEC = 36 * 24 * 60 * 60
 NIGHT_WAKE_CADENCE_VERSION = 2
-
-KIND_WINDDOWN = {
-    "sleep": "该睡觉了",
-    "nap": "该睡午觉了",
-    "out": "该出门了",
-    "study": "该去学习了",
-}
 
 KIND_WAKE = {
     "sleep": "睡了一觉刚醒",
@@ -1171,8 +1066,6 @@ class XiaojinmaoLifePlugin(Star):
         self._eval_consecutive_fail: dict[str, int] = {}
 
         self._eval_cooldown_until: dict[str, float] = {}
-
-        self._expression_mode_history: list[str] = []
 
         self._last_active_msg: dict[str, dict] = {}
         self._recent_discovery_shares: dict[str, list[dict]] = {}
@@ -2638,18 +2531,6 @@ class XiaojinmaoLifePlugin(Star):
                 )
             )
 
-    def _tick_slot_events(self, sched):
-        """Keep the effective schedule immutable after today's state machine starts.
-
-        Special-event slot changes are applied when today's schedule is created and
-        persisted to ``schedule_today.json``.  Reapplying the random event overlay
-        after transitions have already been evaluated can move a slot end without
-        moving ``_busy_end`` with it, leaving life and the QQ status plugin on
-        different timelines.  New event phases are therefore picked up on the
-        next generated daily schedule instead of rewriting a running day.
-        """
-        return sched
-
     # ── 状态机 ──
 
     def _start_winddown(self, sched, kind):
@@ -3237,23 +3118,6 @@ class XiaojinmaoLifePlugin(Star):
         )
         return None
 
-    def _visible_today_events(self) -> list[str]:
-
-        events = []
-
-        for item in self._today_events:
-            if not isinstance(item, str):
-                continue
-
-            text = self._clean_runtime_text(item)
-
-            if not text:
-                continue
-
-            events.append(text)
-
-        return events
-
     def _sync_life_fact_ledger(self, sched: dict) -> None:
         """Persist bounded facts about the dog's own completed schedule slots."""
         if not isinstance(sched, dict) or not sched.get("date"):
@@ -3521,13 +3385,6 @@ class XiaojinmaoLifePlugin(Star):
             fact_id[:80],
         )
 
-    def _single_bubble_text(self, text: str) -> str:
-
-        text = _strip_pure_stage_direction_lines(text or "")
-        segs = self._split_text(text)
-
-        return segs[0].strip() if segs else ""
-
     def _sanitize_music_proactive_text(self, text: str) -> str:
 
         if not text:
@@ -3545,98 +3402,6 @@ class XiaojinmaoLifePlugin(Star):
         lines = [line.strip() for line in text.splitlines() if line.strip()]
 
         return "\n".join(lines).strip()
-
-    def _build_music_route_reference(self, route: dict) -> str:
-
-        if not isinstance(route, dict):
-            return ""
-
-        lines = []
-
-        info_card = route.get("music_info_card")
-        if isinstance(info_card, dict):
-            why_selected = str(info_card.get("why_selected", "") or "").strip()
-            if (
-                why_selected
-                and why_selected != str(route.get("matched_reason", "") or "").strip()
-            ):
-                lines.append(f"信息卡记录的入池理由：{why_selected}。")
-            scene_tags = [
-                str(tag).strip()
-                for tag in (info_card.get("scene_tags") or [])
-                if str(tag).strip()
-            ]
-            if scene_tags:
-                lines.append(f"候选阶段记录的场景线索：{'、'.join(scene_tags[:4])}。")
-            risk_flags = [
-                str(flag).strip()
-                for flag in (info_card.get("version_risk_flags") or [])
-                if str(flag).strip()
-            ]
-            if risk_flags:
-                lines.append(
-                    f"版本风险线索：{'、'.join(risk_flags[:4])}，发送前要谨慎。"
-                )
-
-        matched_reason = str(route.get("matched_reason", "") or "").strip()
-
-        if matched_reason:
-            lines.append(f"你会想到这首歌，主要是因为：{matched_reason}。")
-
-        matched_seed = route.get("matched_seed")
-
-        if isinstance(matched_seed, dict):
-            seed_name = str(matched_seed.get("name", "") or "").strip()
-
-            seed_artist = str(matched_seed.get("artist", "") or "").strip()
-
-            if seed_name or seed_artist:
-                seed_desc = " / ".join(
-                    part for part in [seed_name, seed_artist] if part
-                )
-
-                lines.append(f"它和你记得的偏好线索「{seed_desc}」挨得比较近。")
-
-        seed_keyword = str(route.get("seed_keyword", "") or "").strip()
-
-        if seed_keyword:
-            lines.append(
-                f"你这次翻歌时，脑子里大概是沿着「{seed_keyword}」这条线在找。"
-            )
-
-        lyric_summary = str(route.get("lyric_summary", "") or "").strip()
-
-        if lyric_summary:
-            lines.append(f"如果想带一句很轻的感觉，可以参考这点：{lyric_summary}。")
-
-        feedback_note = str(route.get("feedback_note", "") or "").strip()
-
-        if feedback_note:
-            lines.append(f"也别忘了之前推歌时记下的小观察：{feedback_note}。")
-
-        pref_summary = str(route.get("pref_summary_snapshot", "") or "").strip()
-
-        if pref_summary:
-            lines.append(f"关于TA歌品的背景参考是：{pref_summary}")
-
-        style_tags = [
-            str(tag).strip()
-            for tag in (route.get("style_tags") or [])
-            if str(tag).strip()
-        ]
-
-        if style_tags:
-            lines.append(f"这首歌大致落在这些方向里：{'、'.join(style_tags[:3])}。")
-
-        album = str(route.get("album", "") or "").strip()
-
-        if album:
-            lines.append(f"如果自然提到出处，可以轻轻带过它在《{album}》里。")
-
-        if not lines:
-            return ""
-
-        return "\n".join(lines[:6])
 
     def _normalize_targeted_text(self, text: str, target_name: str) -> str:
 
@@ -4800,131 +4565,6 @@ class XiaojinmaoLifePlugin(Star):
         except OSError as exc:
             logger.error("[小金毛生活][Stage1] QQ主张影子审计写入失败: %s", exc)
 
-    async def _audit_normal_reply_provenance(self, umo: str, text: str) -> None:
-        """Observe passive-reply integrity before any user-visible rewrite.
-
-        This deliberately runs after the reply is delivered.  It establishes a
-        real-sample baseline for passive chat without adding latency or making
-        a speculative guard change part of the conversation path.  It keeps
-        provenance, actor, embodiment, time, delivery and utterance-integrity
-        observations separate so a future pre-send gate can be evidence-led.
-        """
-        candidate = str(text or "").strip()
-        if not candidate:
-            return
-        provider = self._get_simple_background_provider(umo=umo)
-        if not provider:
-            logger.error(
-                "[小金毛生活][Stage1] 被动回复主张影子审计不可用: window=%s",
-                umo[:20],
-            )
-            return
-        evidence = self._proactive_claim_evidence(
-            umo, {"reason_type": "normal_reply_shadow"}
-        )
-        prompt = (
-            "你是QQ私聊中一条已发送回复的多维完整性审计器，不是聊天者。"
-            "只根据候选和可用证据逐项审计；不要改写候选，也不要因为文风奇怪就判错。\n"
-            "必须分别判断：provenance=是否声称无来源的外部观察；actor=是否把老大、姐姐、小狗或照片主体混同；"
-            "embodiment=是否把没有消息证据的线下同处、身体接触或共同活动写成事实；"
-            "temporal=是否把旧事写成当前、把持续状态写成已完成事件，或误说相对日期；"
-            "action_delivery=是否在没有明确任务/投递证据时声称、承诺或暗示已跨窗口联系；"
-            "utterance_integrity=是否泄露思考过程、只发半截不可理解片段，或机械复述而没有构成自然QQ话语。\n"
-            "每项只可为allow、needs_review、unsupported。任一项明确unsupported则总verdict=unsupported；"
-            "没有明确错误但有证据不足则总verdict=needs_review；仅当全部allow时总verdict=allow。\n"
-            f"候选：{candidate}\n可用证据JSON：\n"
-            + json.dumps(evidence, ensure_ascii=False, separators=(",", ":"))
-            + _ATTENTION_SHADOW_AUDIT
-            + '\n只返回合法JSON：{"verdict":"allow|needs_review|unsupported","reason":"简短原因",'
-            '"dimensions":{"provenance":"allow|needs_review|unsupported","actor":"allow|needs_review|unsupported",'
-            '"embodiment":"allow|needs_review|unsupported","temporal":"allow|needs_review|unsupported",'
-            '"action_delivery":"allow|needs_review|unsupported","utterance_integrity":"allow|needs_review|unsupported"},'
-            '"issues":["至多3个简短问题"]}'
-        )
-        record = {
-            "version": 2,
-            "recorded_at": float(time.time()),
-            "window": str(umo),
-            "route": "normal_reply_shadow",
-            "candidate": candidate[:600],
-        }
-        try:
-            response = await asyncio.wait_for(
-                tracked_text_chat(
-                    provider,
-                    module="life",
-                    operation="audit_normal_reply_provenance",
-                    target=umo,
-                    route="provenance_audit",
-                    trigger="passive_reply_after_send",
-                    prompt=prompt,
-                    contexts=[],
-                    system_prompt="你是严格JSON事实归属审计器，只输出JSON。",
-                    request_overrides={"temperature": 0.0, "max_tokens": 360},
-                ),
-                timeout=QQ_WORLD_STATE_REFRESH_TIMEOUT,
-            )
-            raw = str(getattr(response, "completion_text", "") or "").strip()
-            match = re.search(r"\{.*\}", raw, re.S)
-            if not match:
-                raise ValueError("被动回复主张影子审计未返回JSON")
-            payload = json.loads(match.group(0))
-            if not isinstance(payload, dict):
-                raise ValueError("被动回复主张影子审计JSON不是对象")
-            verdict = str(payload.get("verdict", "") or "").strip().lower()
-            if verdict not in {"allow", "needs_review", "unsupported"}:
-                raise ValueError(f"被动回复主张影子审计返回无效 verdict={verdict!r}")
-            record["verdict"] = verdict
-            record["reason"] = str(payload.get("reason", "") or "")[:180]
-            allowed_dimension_values = {"allow", "needs_review", "unsupported"}
-            raw_dimensions = payload.get("dimensions", {})
-            dimensions = {}
-            if isinstance(raw_dimensions, dict):
-                for key in (
-                    "provenance",
-                    "actor",
-                    "embodiment",
-                    "temporal",
-                    "action_delivery",
-                    "utterance_integrity",
-                ):
-                    value = str(raw_dimensions.get(key, "") or "").strip().lower()
-                    if value in allowed_dimension_values:
-                        dimensions[key] = value
-            record["dimensions"] = dimensions
-            record["attention_shadow"] = payload.get("attention_shadow")
-            raw_issues = payload.get("issues", [])
-            record["issues"] = (
-                [
-                    str(issue).strip()[:120]
-                    for issue in raw_issues[:3]
-                    if str(issue).strip()
-                ]
-                if isinstance(raw_issues, list)
-                else []
-            )
-            self._append_qq_provenance_audit(record)
-            if verdict != "allow":
-                logger.warning(
-                    "[小金毛生活][Stage1] 被动回复主张影子审计命中: window=%s verdict=%s reason=%s",
-                    umo[:20],
-                    verdict,
-                    record["reason"] or "unspecified",
-                )
-        except asyncio.CancelledError:
-            raise
-        except Exception as exc:
-            record["verdict"] = "audit_error"
-            record["error_type"] = type(exc).__name__
-            record["error"] = str(exc)[:180]
-            self._append_qq_provenance_audit(record)
-            logger.error(
-                "[小金毛生活][Stage1] 被动回复主张影子审计失败: window=%s type=%s detail=%r",
-                umo[:20],
-                type(exc).__name__,
-                exc,
-            )
-
     def _runtime_fragment_is_pure_noise(self, fragment: str) -> bool:
 
         compact = re.sub(r"\s+", "", (fragment or "").strip())
@@ -5090,10 +4730,6 @@ class XiaojinmaoLifePlugin(Star):
     def _line_is_runtime_noise(self, line: str) -> bool:
 
         return not bool(self._normalize_context_line(line))
-
-    def _partner_line_is_polluted(self, line: str) -> bool:
-
-        return self._line_is_runtime_noise(line)
 
     def _sanitize_extra_part_text(self, text: str) -> str:
 
@@ -8971,25 +8607,6 @@ class XiaojinmaoLifePlugin(Star):
             )
             return None
 
-    def _pick_proactive_material(self, umo):
-
-        music = self._get_proactive_material(umo, prefer_kind="music")
-
-        news = self._get_proactive_material(umo, prefer_kind="news")
-
-        daily_count = self._proactive_daily_count.get(umo, 0)
-
-        if music and daily_count == 0:
-            return music
-
-        if news and random.random() < 0.35:
-            return news
-
-        if music and random.random() < 0.25:
-            return music
-
-        return None
-
     def _mark_proactive_material_used(self, umo, material, share_meta=None):
         material_key = (
             material.get("material_key")
@@ -9547,11 +9164,12 @@ class XiaojinmaoLifePlugin(Star):
                 if due:
                     f, a = due.get("friend", "小白"), due.get("activity", "出去玩")
 
-                    appt_note = (
-                        f"（和{f}的约定因{ {'rainy': '下雨', 'snowy': '下雪', 'stormy': '雷雨'}[weather]}取消了）"
-                        if weather in {"rainy", "snowy", "stormy"}
-                        else f"（今天如约和{f}{a}）"
-                    )
+                    if weather in {"rainy", "snowy", "stormy"}:
+                        appt_note = f"（和{f}的约定因{ {'rainy': '下雨', 'snowy': '下雪', 'stormy': '雷雨'}[weather]}取消了）"
+                    elif weather == "unknown":
+                        appt_note = f"（今天和{f}{a}，天气还没查到）"
+                    else:
+                        appt_note = f"（今天如约和{f}{a}）"
 
                 schedule_source = "anchor_compiler"
                 sched = await self._llm_gen_schedule(today, weather, due, appt_note)
@@ -9638,17 +9256,22 @@ class XiaojinmaoLifePlugin(Star):
         dt = datetime.strptime(date_str, "%Y-%m-%d")
         wk = "周" + "一二三四五六日"[dt.weekday()]
         wmap = {"rainy": "下雨", "sunny": "晴", "cloudy": "多云或阴",
-                "snowy": "下雪", "stormy": "雷雨", "hazy": "霾", "foggy": "雾"}
+                "snowy": "下雪", "stormy": "雷雨", "hazy": "霾", "foggy": "雾",
+                "unknown": "未知"}
         hints = [f"今天是{wk}"]
         if hasattr(self, "weather"):
             hints.append(self.weather.context_note())
         if weather:
             hints.append(f"天气{wmap.get(weather, weather)}")
         if due:
-            hints.append(
-                f"今天和{due.get('friend')}约好{due.get('activity')}"
-                + (f"，但{wmap[weather]}可能去不成" if weather in {"rainy", "snowy", "stormy"} else "，要去")
-            )
+            due_hint = f"今天和{due.get('friend')}约好{due.get('activity')}"
+            if weather in {"rainy", "snowy", "stormy"}:
+                due_hint += f"，但{wmap[weather]}可能去不成"
+            elif weather == "unknown":
+                due_hint += "，天气未知"
+            else:
+                due_hint += "，要去"
+            hints.append(due_hint)
         event_guidance = special_events.get_schedule_guidance(date_str)
         base_schedule = generate_schedule(date_str, self.special_prob, weather, due)
         available = []
@@ -14884,28 +14507,6 @@ class XiaojinmaoLifePlugin(Star):
             return ""
         return activity[:60]
 
-    def _current_life_moment_key(self, sched: dict) -> str:
-        """Identify the concrete schedule slot behind a life-moment opener."""
-        package = self._current_life_fact_package(sched)
-        if package:
-            return str(package.get("fact_id", "") or "")
-        activity = self._current_life_moment(sched)
-        if not activity:
-            return ""
-        now_dt = datetime.now()
-        minute = now_dt.hour * 60 + now_dt.minute
-        for slot in sched.get("slots", []):
-            if not isinstance(slot, dict):
-                continue
-            try:
-                start = int(slot.get("start", -1) or -1)
-                end = int(slot.get("end", -1) or -1)
-            except (TypeError, ValueError):
-                continue
-            if start <= minute < end:
-                return f"{now_dt:%Y-%m-%d}|{start}|{end}|{activity}"
-        return f"{now_dt:%Y-%m-%d}|{minute // 30}|{activity}"
-
     def _prune_life_moment_deliveries(self, now_ts: float | None = None) -> None:
         """Keep the delivery ledger bounded to the local calendar day."""
         now_ts = float(now_ts or time.time())
@@ -14936,21 +14537,6 @@ class XiaojinmaoLifePlugin(Star):
             and float(ts or 0) > 0
             and now_ts - float(ts) <= LIFE_MOMENT_CLAIM_TTL
         }
-
-    def _life_moment_is_consumed(
-        self, reference_key: str, now_ts: float | None = None
-    ) -> bool:
-        """Treat both successful delivery and an active generation as consumed."""
-        reference_key = str(reference_key or "").strip()
-        if not reference_key:
-            return False
-        now_ts = float(now_ts or time.time())
-        self._prune_life_moment_deliveries(now_ts)
-        self._prune_life_moment_claims(now_ts)
-        return (
-            reference_key in self._life_moment_deliveries
-            or reference_key in self._life_moment_claims
-        )
 
     def _claim_life_moment(
         self, reference_key: str, now_ts: float | None = None
@@ -20079,95 +19665,9 @@ class XiaojinmaoLifePlugin(Star):
 
     # ── Poisson 骰子 ──
 
-    def _poisson_hit(self, last_inter: float) -> tuple[bool, float]:
-
-        if last_inter <= 0:
-            return True, 1.0
-
-        hours = (time.time() - last_inter) / 3600
-
-        p = 1.0 - math.exp(-PROACTIVE_LAMBDA * hours)
-
-        return random.random() < p, p
-
     # ── 表达模式选择 ──
 
-    def _pick_expression_mode(self, factors: dict) -> str:
-
-        urge = factors.get("urge_score", 3)
-
-        scored = []
-
-        for (
-            name,
-            min_urge,
-            key_factor,
-            factor_min,
-            weight_boost,
-            _,
-        ) in _EXPRESSION_MODES:
-            if urge < min_urge:
-                continue
-
-            boost = 1.0
-
-            if key_factor is not None:
-                factor_val = {
-                    "freshness": factors.get("freshness", 3),
-                    "missing": factors.get("missing", 3),
-                    "continuation": factors.get("continuation", 3),
-                    "appropriateness": factors.get("appropriateness", 5),
-                }.get(key_factor, 3)
-
-                boost = weight_boost if factor_val >= factor_min else 1.0
-
-            scored.append((name, boost))
-
-        if not scored:
-            return "随口冒泡"
-
-        scored.sort(key=lambda x: -x[1])
-
-        name, _ = scored[0]
-
-        self._expression_mode_history.append(name)
-
-        self._expression_mode_history = self._expression_mode_history[
-            -_MODE_HISTORY_MAX:
-        ]
-
-        return name
-
     # ── 日志 ──
-
-    def _log_proactive_decision(self, umo: str, stage: str, extra: dict | None = None):
-
-        try:
-            path = os.path.join(
-                "data", "plugin_data", "diagnostic_inspector", "proactive_log.jsonl"
-            )
-
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-
-            qq = self._umo_to_qq.get(umo, "")
-
-            target = {"1000000001": "老大", "1000000002": "姐姐"}.get(qq, qq)
-
-            entry = {
-                "t": datetime.now().strftime("%H:%M"),
-                "date": datetime.now().strftime("%Y-%m-%d"),
-                "target": target or qq,
-                "stage": stage,
-            }
-
-            if extra:
-                entry.update(extra)
-
-            with open(path, "a", encoding="utf-8") as f:
-                f.write(json.dumps(entry, ensure_ascii=False) + "\n")
-
-        except Exception:
-            pass
 
     def _inject_ongoing_busy(self, req, kind, state):
         """Expose an authoritative current-life anchor without flattening details."""

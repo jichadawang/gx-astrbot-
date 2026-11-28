@@ -5,6 +5,7 @@
 雨就泡汤并 emo。约定提前几天就会在聊天里被预告。
 """
 
+import logging
 import random
 from datetime import datetime, timedelta
 
@@ -12,6 +13,8 @@ try:
     from . import persistence
 except ImportError:  # 兼容插件被当顶层模块加载的情况
     import persistence
+
+log = logging.getLogger(__name__)
 
 # 约定用的朋友与活动池；小白是头号挚友，权重最高
 FRIEND_WEIGHTS = [("小白", 5), ("水豚", 1), ("海獭", 1), ("小熊猫", 1)]
@@ -27,13 +30,25 @@ OUTING_POOL = [
 
 # ── 天气 ──────────────────────────────────────────────
 async def get_weather_state(offset: int = 0, *, service=None) -> str:
-    """Use the shared dated forecast, never turn a failed lookup into sunshine."""
-    from .weather import WeatherService
+    """Use the shared dated forecast, never turn a failed lookup into sunshine.
+
+    Returns "unknown" when weather is not configured or cannot be fetched,
+    so a due appointment never breaks the whole day's schedule generation.
+    """
+    from .weather import WeatherService, WeatherUnavailable
 
     weather = service if service is not None else WeatherService()
-    await weather.ensure()
+    try:
+        await weather.ensure()
+    except WeatherUnavailable as exc:
+        log.warning("[LifeAppointments] Weather unavailable, state unknown: %s", exc)
+        return "unknown"
     date = (datetime.now() + timedelta(days=offset)).date().isoformat()
-    return weather.appointment_weather(date)
+    try:
+        return weather.appointment_weather(date)
+    except WeatherUnavailable as exc:
+        log.warning("[LifeAppointments] Weather unavailable, state unknown: %s", exc)
+        return "unknown"
 
 
 # ── 约定存取 ──────────────────────────────────────────
@@ -69,24 +84,6 @@ def get_upcoming(today_str: str, within_days: int = 4) -> dict | None:
             continue
         delta = (d - today).days
         if 1 <= delta <= within_days and (best_d is None or delta < best_d):
-            best, best_d = a, delta
-    return best
-
-
-def get_missed(today_str: str) -> dict | None:
-    """最近 1–2 天内、错过没兑现的约定（多因关机/掉线没赶上），供聊天里自然提一句。"""
-    today = datetime.strptime(today_str, "%Y-%m-%d")
-    best = None
-    best_d = None
-    for a in _load():
-        if a.get("status") != "pending":
-            continue
-        try:
-            d = datetime.strptime(a["date"], "%Y-%m-%d")
-        except Exception:
-            continue
-        delta = (today - d).days
-        if 1 <= delta <= 2 and (best_d is None or delta < best_d):
             best, best_d = a, delta
     return best
 

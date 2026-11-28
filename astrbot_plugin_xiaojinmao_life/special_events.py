@@ -1473,7 +1473,7 @@ def _event_inject_line(e: dict, date_str: str, now: datetime) -> str:
 
         elif phase == "relief":
 
-            return f"昨天作业终于做完了，今天轻松多了"
+            return "昨天作业终于做完了，今天轻松多了"
 
         return ""
 
@@ -2240,8 +2240,6 @@ def spawn_random_event(
         ("package_waiting",  0.10, lambda: "package_waiting" not in types_active),
 
         ("friend_conflict",  0.05, lambda: "friend_conflict" not in types_active),
-
-        ("holiday_countdown", 0.0, lambda: False),
 
         ("illness",          0.03, lambda: "illness" not in types_active),
 

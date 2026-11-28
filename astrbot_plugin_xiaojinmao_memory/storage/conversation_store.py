@@ -1018,8 +1018,7 @@ class ConversationStore:
         """
         批量清理数据库中消息内容里的记忆注入片段
 
-        注意：此方法已废弃，建议使用 CommandHandler.handle_cleanup
-        直接操作 AstrBot 对话历史数据库
+        注意：此方法已废弃。
 
         Args:
             session_id: 指定会话ID,为None则清理所有会话

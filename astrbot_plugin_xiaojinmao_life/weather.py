@@ -204,19 +204,41 @@ def parse_wttr(data: dict, fetched: float) -> dict:
 class WeatherService:
     def __init__(self, config=None, *, cache_path: Path | None = None):
         cfg = config or {}
-        self.location = str(cfg.get("weather_location", "天津西青"))
-        self.latitude = float(cfg.get("weather_latitude", 39.14))
-        self.longitude = float(cfg.get("weather_longitude", 117.01))
-        if not (-90 <= self.latitude <= 90 and -180 <= self.longitude <= 180):
-            raise ValueError("Weather coordinates outside valid range")
-        self.proxy = str(cfg.get("weather_proxy", "http://127.0.0.1:7897")).strip()
+        # Unconfigured when the location is empty, or latitude/longitude are
+        # both 0 (the template defaults). A single 0 coordinate can still be
+        # legitimate (equator / prime meridian); only the pair means unset.
+        # Code defaults never fall back to any real place: unconfigured
+        # simply means unconfigured, never a silent query for somewhere else.
+        self.location = str(cfg.get("weather_location", "") or "").strip()
+        try:
+            self.latitude = float(cfg.get("weather_latitude", 0.0) or 0.0)
+            self.longitude = float(cfg.get("weather_longitude", 0.0) or 0.0)
+        except (TypeError, ValueError):
+            self.latitude = 0.0
+            self.longitude = 0.0
+        self.configured = bool(self.location) and not (
+            self.latitude == 0.0 and self.longitude == 0.0
+        )
+        if self.configured and not (
+            -90 <= self.latitude <= 90 and -180 <= self.longitude <= 180
+        ):
+            log.warning(
+                "[LifeWeather] Weather coordinates outside valid range (%s, %s); "
+                "weather disabled until configured",
+                self.latitude,
+                self.longitude,
+            )
+            self.configured = False
+        self.proxy = str(cfg.get("weather_proxy", "") or "").strip()
         self.cache_path = cache_path or persistence.DATA_DIR / "weather_cache.json"
         self.records = {}
         self.errors = {}
         self.next_refresh = 0.0
         self.task = None
         self._lock = asyncio.Lock()
-        if self.cache_path.exists():
+        if not self.configured:
+            log.info("[LifeWeather] Weather not configured; weather features disabled")
+        elif self.cache_path.exists():
             try:
                 cached = json.loads(self.cache_path.read_text(encoding="utf-8"))
                 if cached.get("location_key") == self.location_key:
@@ -296,6 +318,11 @@ class WeatherService:
         raise WeatherUnavailable(f"{source}: {'; '.join(failures)}")
 
     async def refresh(self):
+        if not self.configured:
+            raise WeatherUnavailable(
+                "Weather not configured: set weather_location and "
+                "weather_latitude/weather_longitude"
+            )
         async with self._lock:
             results = await asyncio.gather(
                 *(
@@ -342,6 +369,8 @@ class WeatherService:
             return snapshot
 
     def kick(self):
+        if not self.configured:
+            return
         if time.time() < self.next_refresh or (self.task and not self.task.done()):
             return
         self.task = asyncio.create_task(self.refresh())
@@ -360,6 +389,11 @@ class WeatherService:
             await asyncio.gather(self.task, return_exceptions=True)
 
     async def ensure(self):
+        if not self.configured:
+            raise WeatherUnavailable(
+                "Weather not configured: set weather_location and "
+                "weather_latitude/weather_longitude"
+            )
         if self.snapshot() is None:
             self.kick()
             if self.task:
@@ -413,6 +447,11 @@ class WeatherService:
         return result
 
     def appointment_weather(self, date):
+        if not self.configured:
+            raise WeatherUnavailable(
+                "Weather not configured: set weather_location and "
+                "weather_latitude/weather_longitude"
+            )
         now = time.time()
         for record in sorted(self.records.values(), key=lambda r: -r["fetched_at"]):
             if not 0 <= now - record["fetched_at"] <= 36 * 3600:
@@ -428,6 +467,8 @@ class WeatherService:
         raise WeatherUnavailable(f"No dated appointment forecast for {date}")
 
     def context_note(self):
+        if not self.configured:
+            return "[Dog weather is not configured; do not invent weather facts.]"
         value = self.snapshot()
         if value is None:
             return "[Dog weather refresh in progress; do not invent clear skies or claim weather facts.]"

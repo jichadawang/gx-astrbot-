@@ -54,7 +54,6 @@ class MemorySettings:
             "recall_engine": {
                 "top_k": 8,
                 "max_k": 12,
-                "importance_weight": 1.0,
                 "fallback_to_vector": True,
                 "search_cache_enabled": True,
                 "search_cache_ttl_seconds": 60.0,

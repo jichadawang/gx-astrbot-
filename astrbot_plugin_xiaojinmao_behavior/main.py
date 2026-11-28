@@ -10,9 +10,8 @@ astrbot_plugin_xiaojinmao_behavior - 小金毛核心行为引擎
   第三阶段：场景匹配 + 知识库检索。
   目标：全面替代 astrbot_plugin_self_learning。
 """
-import asyncio, importlib, json, os, re, time, random, urllib.request
+import asyncio, importlib, json, os, re, time, random, urllib.error, urllib.request
 from datetime import datetime
-from typing import Any
 
 from astrbot.api import logger, AstrBotConfig
 from astrbot.api.event import filter, AstrMessageEvent
@@ -78,10 +77,6 @@ try:
     from astrbot.core.agent.message import TextPart
 except ImportError:
     TextPart = None
-try:
-    from astrbot.api.event import MessageChain
-except ImportError:
-    from astrbot.core.message.message_event_result import MessageChain
 try:
     from astrbot.api.message_components import Plain
 except ImportError:
@@ -161,40 +156,6 @@ def _is_obviously_literal_candidate(phrase: str) -> bool:
     return False
 
 
-def _is_short_acknowledgement(text: str) -> bool:
-    """Recognize a low-information acknowledgement without treating it as a new ask."""
-    compact = re.sub(r"[\s\uFF0C\u3002\uFF01\uFF1F\u3001\uFF1B\uFF1A,.!?~\uFF5E]+", "", str(text or "")).lower()
-    if not compact or len(compact) > 12:
-        return False
-    return compact in {
-        "\u55EF",
-        "\u55EF\u55EF",
-        "\u55EF\u5462",
-        "\u55EF\u5450",
-        "\u597D",
-        "\u597D\u5440",
-        "\u597D\u54E6",
-        "\u597D\u5594",
-        "\u597D\u5427",
-        "\u597D\u7684",
-        "\u597D\u563E",
-        "\u597D\u54D2",
-        "\u54E6",
-        "\u5594",
-        "\u5662",
-        "\u77E5\u9053\u4E86",
-        "\u6536\u5230",
-        "\u884C",
-        "\u53EF\u4EE5",
-        "\u5305\u7684",
-        "\u5305\u4E86",
-        "\u5305\u5566",
-        "ok",
-        "\u54C8\u54C8",
-        "\u563F\u563F",
-    }
-
-
 MODEL_VIEW_HISTORY_RULE = (
     _MODEL_VIEW_VOICE_RULE
     + "\n\n[对话历史用法]\n"
@@ -223,15 +184,15 @@ _STOP = frozenset({
     "这些","那些","我们","你们","他们","大家","自己","别人",
     "知道","觉得","感觉","可以","应该","需要","已经","开始","然后",
     "因为","所以","虽然","如果","但是","而且","还是","只是","只有",
-    "没有","不是","不会","不能","不要","不用","不行","不敢","不会",
+    "没有","不是","不会","不能","不要","不用","不行","不敢",
     "出来","出去","进来","起来","下去","回来","过来",
     "看到","听到","想到","说的","做的",
     "今天","昨天","明天","现在","刚刚","刚才","以后","以前","时候",
     "真的","确实","其实","当然","特别","非常","一直","比较","最后",
-    "首先","然后","接着","终于","竟然",
+    "首先","接着","终于","竟然",
     "朋友","老师","同学","家里","公司","学校","手机","电脑","东西",
     "哈哈","呵呵","嘻嘻","嗯嗯","啊啊",
-    "谢谢","感谢","抱歉","没事","好的","好吧","对了","完了","不行",
+    "谢谢","感谢","抱歉","没事","好的","好吧","对了","完了",
     "图片","表情","语音","视频","文件","链接",
 })
 
@@ -314,12 +275,21 @@ def _upsert_phrase(data: dict, phrase: str, user_qq: str, **kw):
         data.setdefault("phrases", []).append(entry)
 
 
-def _spoken_input_text(event) -> str:
-    """Learn from typed QQ inputs, never from the model-facing prompt."""
+def _spoken_input_text(event) -> str | None:
+    """Learn from typed QQ inputs, never from the model-facing prompt.
+
+    Returns None when the input provenance is explicitly malformed; callers
+    skip that round of learning/injection instead of learning render or
+    replay metadata as a habit.
+    """
     items = event.get_extra("_astrbot_turn_input_items", None)
     if items is not None:
         if not isinstance(items, (list, tuple)):
-            raise TypeError("QQ input provenance must be a list of message items")
+            logger.error(
+                "[小金毛行为] QQ 输入来源元数据畸形，跳过本轮行为学习: %r",
+                type(items).__name__,
+            )
+            return None
         return "\n".join(str(item.get("text", "") or "") for item in items
                          if isinstance(item, dict)).strip()
     return str(event.message_str or "").strip()
@@ -351,6 +321,21 @@ def _quarantine_control_only_habits(data: dict) -> int:
             if examples and not any(phrase in genuine_example(e) for e in examples):
                 info["quarantine_reason"] = "renderer_metadata_not_user_speech"
     return count
+
+
+def _proxy_connect_failed(exc: BaseException) -> bool:
+    """True only when the proxy connection itself failed before the POST was sent.
+
+    An HTTP response (even an error status) means the request reached the
+    server; a read timeout or an unclear delivery must never be retried
+    blindly, or the push could be delivered twice.
+    """
+    if isinstance(exc, urllib.error.HTTPError):
+        return False
+    if isinstance(exc, urllib.error.URLError):
+        reason = exc.reason
+        return isinstance(reason, OSError) and not isinstance(reason, TimeoutError)
+    return False
 
 
 @register("astrbot_plugin_xiaojinmao_behavior", "gongxian",
@@ -722,12 +707,16 @@ class XiaojinmaoSpeechPlugin(Star):
         except Exception:
             logger.warning("[小金毛行为] 自评失败", exc_info=True)
 
-    async def _push_bark(self, title: str, body: str, sound: str = "default"):
+    async def _push_bark(self, title: str, body: str):
         """通过 UTF-8 JSON POST 推送 Bark，一天最多一次。
 
         不把中文拼进 URL 路径，避免 Windows/代理链路把非 ASCII 字符降级为问号。
         请求仍在线程中执行，并明确走本机 Mihomo 代理，避免 TUN 下直连握手不稳定。
+        未配 Bark key 时直接跳过；代理连接在 POST 发出前失败时直连试一次，
+        HTTP 错误、读超时或送达不明不重发。
         """
+        if not BARK_KEY.strip():
+            return
         today = datetime.now().strftime("%Y-%m-%d")
         if self._last_bark_date == today:
             return
@@ -737,7 +726,7 @@ class XiaojinmaoSpeechPlugin(Star):
         # ASCII-only JSON uses \u escapes for Chinese, while the server still receives
         # the exact Unicode text after JSON decoding.
         payload = json.dumps(
-            {"title": title, "body": body, "sound": sound},
+            {"title": title, "body": body, "sound": "default"},
             ensure_ascii=True,
             separators=(",", ":"),
         ).encode("ascii")
@@ -750,32 +739,51 @@ class XiaojinmaoSpeechPlugin(Star):
             },
             method="POST",
         )
-        opener = urllib.request.build_opener(
-            urllib.request.ProxyHandler(
-                {"http": BARK_PROXY_URL, "https": BARK_PROXY_URL}
+        proxy_url = BARK_PROXY_URL.strip()
+        if proxy_url:
+            opener = urllib.request.build_opener(
+                urllib.request.ProxyHandler(
+                    {"http": proxy_url, "https": proxy_url}
+                )
             )
-        )
+        else:
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
-        def _send():
-            with opener.open(request, timeout=BARK_TIMEOUT) as response:
+        def _send(via):
+            with via.open(request, timeout=BARK_TIMEOUT) as response:
                 status = response.status if response.status is not None else response.getcode()
                 response.read()
                 if not 200 <= status < 300:
                     raise RuntimeError(f"HTTP {status}")
                 return status
 
-        try:
-            status = await asyncio.to_thread(_send)
-            self._last_bark_date = today
-            self._bark_retry_after = 0.0
-            logger.info("[小金毛行为] Bark 推送成功: status=%s", status)
-        except Exception as exc:
+        def _failed(exc):
             self._bark_retry_after = time.monotonic() + 300
             logger.warning(
                 "[小金毛行为] Bark 推送失败: %s: %s；5分钟后允许重试",
                 type(exc).__name__,
                 exc,
             )
+
+        try:
+            status = await asyncio.to_thread(_send, opener)
+        except Exception as exc:
+            if proxy_url and _proxy_connect_failed(exc):
+                logger.warning("[小金毛行为] Bark 代理连接失败，直连重试一次: %s", exc)
+                try:
+                    status = await asyncio.to_thread(
+                        _send,
+                        urllib.request.build_opener(urllib.request.ProxyHandler({})),
+                    )
+                except Exception as exc2:
+                    _failed(exc2)
+                    return
+            else:
+                _failed(exc)
+                return
+        self._last_bark_date = today
+        self._bark_retry_after = 0.0
+        logger.info("[小金毛行为] Bark 推送成功: status=%s", status)
 
     @filter.on_llm_request(priority=-9000)
     async def inject_expression_core(self, event: AstrMessageEvent, req=None, *args, **kwargs):

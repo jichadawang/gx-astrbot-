@@ -18,7 +18,7 @@
 ## 配置
 
 - `_conf_schema.json` 是配置模板（AstrBot WebUI 里可改）：
-  - `weather_location` / `weather_latitude` / `weather_longitude`：天气查询用的城市与坐标，**请填自己的城市**（发布时默认值已清空）。
+  - `weather_location` / `weather_latitude` / `weather_longitude`：天气查询用的城市与坐标，**请填自己的城市**；留空或经纬度为 0 时天气功能停用，不会联网查询。
   - `weather_proxy`：天气备用代理，留空只用直连。
   - `enable_life_inject`：是否注入当前活动与今日安排。
   - `enable_delayed_reply`：是否启用延迟回复（关掉则永远秒回）。

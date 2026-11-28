@@ -37,11 +37,6 @@ _PREFERENCE_PATTERNS = re.compile(
     r"爱吃|爱喝|喜欢喝|喜欢去|讨厌吃|讨厌去"
 )
 
-_PERSON_PATTERNS = re.compile(
-    r"(?:我|[你您]|[他她它]们?|[A-Z]\w*|[张李王刘陈杨赵黄周吴徐孙胡朱高何]"
-    r"[a-zA-Z一-鿿]{1,3})"
-)
-
 _WEEKDAY_INDEX = {
     "一": 0,
     "二": 1,

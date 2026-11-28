@@ -48,9 +48,6 @@ class RecallEngineConfig(BaseModel):
     max_k: int = Field(
         default=10, ge=1, le=50, description="Agent 主动检索时允许的最大返回数量"
     )
-    importance_weight: float = Field(
-        default=1.0, ge=0.0, le=10.0, description="重要性权重"
-    )
     fallback_to_vector: bool = Field(default=True, description="是否启用向量检索回退")
     injection_method: str = Field(
         default="extra_user_content",

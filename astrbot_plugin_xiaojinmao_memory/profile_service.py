@@ -43,13 +43,6 @@ class ProfileService:
             return {clean} if clean else set()
         return {clean[index : index + 2] for index in range(len(clean) - 1)}
 
-    @classmethod
-    def _similarity(cls, left: str, right: str) -> float:
-        a, b = cls._bigrams(left), cls._bigrams(right)
-        if not a or not b:
-            return 0.0
-        return len(a & b) / len(a | b)
-
     @staticmethod
     def _timestamp(value: Any, fallback: float) -> float:
         if isinstance(value, (int, float)):

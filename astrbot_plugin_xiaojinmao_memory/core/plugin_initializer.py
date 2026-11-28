@@ -61,7 +61,6 @@ class PluginInitializer:
         self._initialization_lock = asyncio.Lock()
         self._initialization_failed = False
         self._initialization_error: str | None = None
-        self._providers_ready = False
         self._provider_check_attempts = 0
         self._max_provider_attempts = 60
         self._retry_task: asyncio.Task | None = None
@@ -138,7 +137,6 @@ class PluginInitializer:
                 logger.info(
                     "Provider check passed: embedding and llm providers are ready."
                 )
-                self._providers_ready = True
                 return True
 
             await asyncio.sleep(check_interval)
@@ -184,7 +182,6 @@ class PluginInitializer:
                 logger.info(
                     f"Provider 在第 {self._provider_check_attempts} 次尝试后就绪，继续初始化。"
                 )
-                self._providers_ready = True
 
                 try:
                     async with self._initialization_lock:
@@ -412,9 +409,6 @@ class PluginInitializer:
                 ),
                 "access_count_decay_multiplier": self.config_manager.get(
                     "importance_decay.access_count_decay_multiplier", 0.5
-                ),
-                "importance_weight": self.config_manager.get(
-                    "recall_engine.importance_weight", 1.0
                 ),
                 "search_cache_enabled": self.config_manager.get(
                     "recall_engine.search_cache_enabled", True

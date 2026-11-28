@@ -95,7 +95,6 @@ class MemoryEngine:
             config: 配置字典,支持以下参数:
                 - rrf_k: RRF参数,默认60
                 - decay_rate: 时间衰减率,默认0.01
-                - importance_weight: 重要性权重,默认1.0
                 - fallback_enabled: 启用退化机制,默认True
                 - cleanup_days_threshold: 清理天数阈值,默认30
                 - cleanup_importance_threshold: 清理重要性阈值,默认0.3
@@ -2042,7 +2041,7 @@ class MemoryEngine:
                 )
                 return
 
-            platform_id, message_type, full_session_id = parts
+            _, _, full_session_id = parts
 
             # 2. 生成所有可能的旧格式匹配候选
             # 对于 "webchat!astrbot!ac8c2cef-..." 会生成:

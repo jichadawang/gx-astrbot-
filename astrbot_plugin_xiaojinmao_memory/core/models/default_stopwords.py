@@ -186,7 +186,6 @@ DEFAULT_STOPWORDS: frozenset[str] = frozenset(
         "让",
         "给",
         "被",
-        "把",
         "能",
         "会",
         "要",

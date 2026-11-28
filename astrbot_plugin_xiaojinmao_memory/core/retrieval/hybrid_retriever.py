@@ -63,7 +63,6 @@ class HybridRetriever:
             rrf_fusion: RRF融合器实例
             config: 配置字典,支持以下参数:
                 - decay_rate: 时间衰减率,默认0.01
-                - importance_weight: 重要性权重,默认1.0
                 - fallback_enabled: 启用退化机制,默认True
         """
         self.bm25_retriever = bm25_retriever
@@ -73,7 +72,6 @@ class HybridRetriever:
 
         # 配置参数
         self.decay_rate = self.config.get("decay_rate", 0.01)
-        self.importance_weight = self.config.get("importance_weight", 1.0)
         self.fallback_enabled = self.config.get("fallback_enabled", True)
 
         # 加权求和各维度权重（可通过配置覆盖）

@@ -7,12 +7,12 @@
 - **统一记忆**：QQ 与抖音两个平台共用同一份记忆，按人算、不按平台算。
 - **混合检索**：向量 + 图 + BM25 混合检索，附因果回想（事情的前因后果）。
 - **情景记忆**：按场景组织记忆，支持主动分享话题（想起以前的事可以主动提起）。
-- **管理接口**：`/lmem status` 等命令查看记忆状态、重建索引、清理。
+- **管理接口**：`/memory status` 等命令查看记忆状态、重建索引、清理。
 
 ## 安装
 
 1. 把整个文件夹放到 AstrBot 的 `data/plugins/` 下。
-2. 装依赖：`pip install -r requirements.txt`（faiss-cpu、networkx、jieba、pytz、aiofiles、aiosqlite）。
+2. 装依赖：`pip install -r requirements.txt`（faiss-cpu、jieba、pytz、aiofiles、aiosqlite）。
 3. 重启 AstrBot。
 
 ## 配置

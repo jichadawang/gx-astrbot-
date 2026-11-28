@@ -10,6 +10,7 @@ kind（忙碌类型，决定延迟方式）：
   idle 空闲(秒回) / study 学习(短延迟) / nap 午睡(推时段结束) / out 外出(推时段结束) / sleep 睡觉(推次日)
 """
 
+import copy
 import random
 import re
 from datetime import datetime, timedelta
@@ -906,7 +907,6 @@ def apply_slot_mods(schedule: dict, mods: list) -> dict:
     replace_overlap=True（默认）时删掉原 slots 中与该区间重叠的部分再插入；
     False 时直接插入（适合追加不覆盖原有时段）。
     """
-    import copy
     sched = copy.deepcopy(schedule)
     slots = sched.get("slots", [])
     if (sched.get("_life_policy") or {}).get("version") == 2:
