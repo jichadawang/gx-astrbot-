@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Any, Awaitable, Callable
 
 from astrbot.api import logger
-from astrbot.core.utils import xiaojinmao_context_sanitizer as _context_sanitizer
+from ._optional_core import context_sanitizer as _context_sanitizer
 
 from .memory_store import UnifiedMemoryStore
 from .profile_service import ProfileService

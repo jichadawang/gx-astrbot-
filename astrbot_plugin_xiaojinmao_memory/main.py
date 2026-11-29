@@ -15,7 +15,7 @@ from typing import Any
 from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star, register
-from astrbot.core.utils.xiaojinmao_llm_ledger import tracked_text_chat
+from ._optional_core import tracked_text_chat
 
 try:
     from astrbot.core.agent.message import TextPart
@@ -938,7 +938,7 @@ class XiaojinmaoMemoryPlugin(Star):
         """Fit the private model view after Life has attributed request context."""
         if req is None or str(event.get_sender_id()) not in self.settings.tracked_users:
             return
-        from astrbot.core.utils.xiaojinmao_context_sanitizer import budget_private_request
+        from ._optional_core import budget_private_request
 
         parts = list(getattr(req, "extra_user_content_parts", []) or [])
         texts = [

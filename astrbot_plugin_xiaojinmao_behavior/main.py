@@ -16,7 +16,7 @@ from datetime import datetime
 from astrbot.api import logger, AstrBotConfig
 from astrbot.api.event import filter, AstrMessageEvent
 from astrbot.api.star import Context, Star, register
-from astrbot.core.utils import xiaojinmao_context_sanitizer as _context_sanitizer
+from ._optional_core import context_sanitizer as _context_sanitizer
 
 # Plugin hot reload does not normally reload AstrBot core modules.  This pure,
 # stateless utility can be refreshed safely when the on-disk implementation is
@@ -693,14 +693,16 @@ class XiaojinmaoSpeechPlugin(Star):
             result = json.loads(m.group(0))
             for adj in result.get("adjustments", []):
                 phrase = adj.get("phrase", "")
-                action = adj.get("action", "keep")
+                action = adj.get("action")
                 for p in self._data.get("phrases", []):
                     if p["phrase"] == phrase:
                         if action == "remove":
                             self._data["phrases"].remove(p)
                             logger.info(f"[小金毛行为] 自评移除: {phrase}")
-                        elif action == "weaken":
-                            p["active"] = True  # 保留但降低权重
+                        elif action == "weaken" and p.get("active", True):
+                            p["eval_weakened"] = True
+                        elif action == "keep":
+                            p.pop("eval_weakened", None)
                         break
             self._persist()
             logger.info(f"[小金毛行为] 自评完成: {result.get('summary','')}")
@@ -793,7 +795,7 @@ class XiaojinmaoSpeechPlugin(Star):
         umo = str(getattr(event, "unified_msg_origin", "") or "")
         if not umo.startswith("小金毛:"):
             return
-        from astrbot.core.utils.xiaojinmao_model_routing import supports_native_images
+        from ._optional_core import supports_native_images
 
         selected = event.get_extra("_astrbot_main_selected_provider", {}) or {}
         provider_id = selected.get("provider_id") if isinstance(selected, dict) else None
@@ -914,9 +916,19 @@ class XiaojinmaoSpeechPlugin(Star):
             return
 
         lines = [f'[{_user_name(qq)}的黑话提示]']
+        has_regular_hint = False
+        has_weakened_hint = False
         for h in hits:
-            lines.append(f'- "{h["phrase"]}" 在这里大意是：{h.get("meaning", "独特表达")}')
-        lines.append('先听懂意思和气氛就好。只有在语境真的合适、而且像你自己会说出口时，才允许顺手借用一下；不要硬学，更不要抄成固定模板。')
+            line = f'- "{h["phrase"]}" 在这里大意是：{h.get("meaning", "独特表达")}'
+            if h.get("eval_weakened"):
+                line += "（这个说法仅供理解，回复时不要主动借用。）"
+                has_weakened_hint = True
+            else:
+                has_regular_hint = True
+            lines.append(line)
+        if has_regular_hint:
+            scope = "以下借用许可仅适用于未标记为仅供理解的说法。" if has_weakened_hint else ""
+            lines.append(scope + '先听懂意思和气氛就好。只有在语境真的合适、而且像你自己会说出口时，才允许顺手借用一下；不要硬学，更不要抄成固定模板。')
         note = "\n".join(lines)
         try:
             req.extra_user_content_parts.append(TextPart(text=note).mark_as_temp())

@@ -31,8 +31,8 @@ from astrbot.api.event import filter, AstrMessageEvent
 from astrbot.api.star import Context, Star, register
 from astrbot.api.message_components import Plain, Node, Nodes, Reply
 from astrbot.core.message.message_event_result import MessageChain
-from astrbot.core.utils.reliable_delivery import get_reliable_delivery_store
-from astrbot.core.utils.turn_coordinator import (
+from ._optional_core import get_reliable_delivery_store
+from ._optional_core import (
     TURN_SEQUENCE_EXTRA, TURN_REPLAYED_ITEMS_EXTRA, acknowledge_through,
     current_input_items, is_stale, source_message_id,
 )
@@ -611,7 +611,7 @@ class RelayPlugin(Star):
         if current_text is not None and (route == "photo" or local_action == "capture"):
             if normalized["media_intent"] != "request_dog_photo":
                 return None
-        from astrbot.core.utils.xiaojinmao_attention import attention_decision
+        from ._optional_core import attention_decision
 
         try:
             normalized["attention"] = attention_decision(plan.get("attention"))
@@ -1555,7 +1555,7 @@ class RelayPlugin(Star):
                 "photo outcome is outside the original action parties"
             )
         if stage == "dispatched":
-            from astrbot.core.utils.reliable_delivery import get_reliable_delivery_store
+            from ._optional_core import get_reliable_delivery_store
 
             receipt = get_reliable_delivery_store().get(delivery_id)
             if (

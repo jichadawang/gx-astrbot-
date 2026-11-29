@@ -10,7 +10,7 @@ from collections.abc import Callable
 from typing import Any
 
 from astrbot.api import logger
-from astrbot.core.utils.xiaojinmao_llm_ledger import tracked_text_chat
+from ._optional_core import tracked_text_chat
 
 from .memory_models import MemoryEvent, ShareCandidate
 from .memory_store import UnifiedMemoryStore

@@ -7,7 +7,7 @@ import json
 import math
 import time
 
-from astrbot.core.utils.xiaojinmao_world_contract import (
+from ._optional_core import (
     WORLD_ACTIONS,
     WorldConflict,
     validate_facts,

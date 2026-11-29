@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from astrbot.api import logger
-from astrbot.core.utils.xiaojinmao_llm_ledger import tracked_text_chat
+from ..._optional_core import tracked_text_chat
 
 from ..models.conversation_models import Message
 from ..models.memory_atom import MemoryAtom

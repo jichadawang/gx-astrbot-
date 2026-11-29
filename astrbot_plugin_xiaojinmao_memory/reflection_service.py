@@ -8,11 +8,11 @@ from datetime import datetime
 from typing import Any, Callable
 
 from astrbot.api import logger
-from astrbot.core.utils.xiaojinmao_context_sanitizer import (
+from ._optional_core import (
     sanitize_assistant_history_text,
     sanitize_memory_text,
 )
-from astrbot.core.utils.xiaojinmao_llm_ledger import tracked_text_chat
+from ._optional_core import tracked_text_chat
 
 from .episodic_service import EpisodicMemoryService
 from .memory_store import UnifiedMemoryStore

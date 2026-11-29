@@ -18,7 +18,7 @@
 ## 配置
 
 - `_conf_schema.json` 是配置模板（AstrBot WebUI 里可改）：
-  - `weather_location` / `weather_latitude` / `weather_longitude`：天气查询用的城市与坐标，**请填自己的城市**；留空或经纬度为 0 时天气功能停用，不会联网查询。
+  - `weather_location` / `weather_latitude` / `weather_longitude`：天气查询用的城市与坐标，**请填自己的城市**；留空或经纬度为 0 时天气功能停用，不会联网查询。例：`weather_location` 填 `北京`，`weather_latitude` 填 `39.9`，`weather_longitude` 填 `116.4`。坐标填你城市的大概经纬度就行，查地图可得。
   - `weather_proxy`：天气备用代理，留空只用直连。
   - `enable_life_inject`：是否注入当前活动与今日安排。
   - `enable_delayed_reply`：是否启用延迟回复（关掉则永远秒回）。
@@ -28,5 +28,5 @@
 
 ## 注意
 
-- **依赖自定义 AstrBot 核心模块**：本插件引用了 `astrbot.core.utils` 下的自定义模块（`xiaojinmao_context_sanitizer`、`xiaojinmao_llm_ledger`、`xiaojinmao_attention`、`xiaojinmao_world_contract`、`outbound_boundary`、`turn_coordinator`、`reliable_delivery`）。原版 AstrBot 没有这些模块，直接装会报导入错误。需要把这些核心补丁一起移植，或把相关引用改成可选。
+- **原版 AstrBot 可用**：本插件在原版 AstrBot 上可以直接装（`_optional_core.py` 会在缺失自定义核心模块时自动降级）。作息日程、延迟回复、主动关怀、生活注入都正常工作；降级项：模型视图不清理、不裁剪（超长时不报错、直接送），LLM 调用不记账本，投递回执不记录（发送链一律按未确认处理，需要回执的照片动作会被拒绝），轮次协调只按单条消息处理。
 - 本插件深度绑定一套“机器人有生活”的设定（作息、QQ、天气、抖音浏览），拿去用之前建议先读一遍 `_conf_schema.json` 和 `main.py` 开头的配置。

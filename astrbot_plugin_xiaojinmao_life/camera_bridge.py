@@ -8,11 +8,11 @@ import json
 import time
 from datetime import datetime
 
-from astrbot.core.utils.reliable_delivery import get_reliable_delivery_store
-from astrbot.core.utils.turn_coordinator import current_sequence
+from ._optional_core import get_reliable_delivery_store
+from ._optional_core import current_sequence
 
 from . import life_engine
-from astrbot.core.utils.xiaojinmao_world_contract import (
+from ._optional_core import (
     WORLD_ACTIONS, photo_subject_identity, validate_facts,
 )
 

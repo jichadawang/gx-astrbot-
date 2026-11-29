@@ -22,5 +22,5 @@
 
 ## 注意
 
-- **依赖自定义 AstrBot 核心模块**：本插件引用了 `astrbot.core.utils` 下的自定义模块（`xiaojinmao_llm_ledger`、`xiaojinmao_context_sanitizer`、`xiaojinmao_world_contract`）。原版 AstrBot 没有这些模块，直接装会报导入错误。需要把这些核心补丁一起移植，或把相关引用改成可选。
+- **原版 AstrBot 可用**：本插件在原版 AstrBot 上可以直接装（`_optional_core.py` 会在缺失自定义核心模块时自动降级）。记忆存储、检索、反思、情景记忆都正常工作；降级项：LLM 调用直接走模型（不记用量账本），历史/记忆文本不做清理（原样使用），世界契约校验逻辑不变。
 - **许可证**：本插件基于 LivingMemory 2.3.2 改编，遵循 GNU Affero General Public License v3.0（见 `LICENSE`）。原项目：https://github.com/lxfight-s-Astrbot-Plugins/astrbot_plugin_livingmemory

@@ -56,13 +56,13 @@ import httpx
 
 from astrbot.api import logger
 from astrbot.core.agent.tool import FunctionTool, ToolSet
-from astrbot.core.utils import xiaojinmao_context_sanitizer as _context_sanitizer
-from astrbot.core.utils.xiaojinmao_llm_ledger import tracked_text_chat as _ledger_tracked_text_chat
-from astrbot.core.utils.xiaojinmao_attention import (
+from ._optional_core import context_sanitizer as _context_sanitizer
+from ._optional_core import tracked_text_chat as _ledger_tracked_text_chat
+from ._optional_core import (
     attention_decision, evolve_attention, received_time, wake_attention,
 )
-from astrbot.core.utils.outbound_boundary import outbound_boundary, serialized_outbound
-from astrbot.core.utils.turn_coordinator import (
+from ._optional_core import outbound_boundary, serialized_outbound
+from ._optional_core import (
     begin_reply_work,
     end_reply_work,
     TURN_INPUT_ITEMS_EXTRA,
@@ -74,7 +74,7 @@ from astrbot.core.utils.turn_coordinator import (
     is_stale,
     source_message_id,
 )
-from astrbot.core.utils.xiaojinmao_world_contract import direct_recipient_names
+from ._optional_core import direct_recipient_names
 
 from . import life_engine
 from .camera_bridge import CameraLifeBridge, validate_photo_expression
@@ -1166,7 +1166,7 @@ class XiaojinmaoLifePlugin(Star):
 
     def _register_reliable_private_peers(self) -> None:
         try:
-            from astrbot.core.utils.reliable_delivery import (
+            from ._optional_core import (
                 get_reliable_delivery_store,
             )
 
@@ -1809,7 +1809,7 @@ class XiaojinmaoLifePlugin(Star):
 
     async def initialize(self):
 
-        from astrbot.core.utils.reliable_delivery import get_reliable_delivery_store
+        from ._optional_core import get_reliable_delivery_store
         self._reply_store = get_reliable_delivery_store()
         self._retire_identity_migration_inputs()
         self._prune_exhausted_reply_queue()
@@ -16362,7 +16362,7 @@ class XiaojinmaoLifePlugin(Star):
         return prompt
 
     def _expression_provider(self, umo):
-        from astrbot.core.utils.xiaojinmao_model_routing import expression_provider_for
+        from ._optional_core import expression_provider_for
 
         return expression_provider_for(
             self.context,
@@ -16432,7 +16432,7 @@ class XiaojinmaoLifePlugin(Star):
                 return None
 
             has_image_input = bool(image_urls)
-            from astrbot.core.utils.xiaojinmao_model_routing import (
+            from ._optional_core import (
                 supports_native_images,
             )
 
@@ -17022,7 +17022,7 @@ class XiaojinmaoLifePlugin(Star):
 
     async def _resume_pending_delivery_chains(self):
         try:
-            from astrbot.core.utils.reliable_delivery import get_reliable_delivery_store
+            from ._optional_core import get_reliable_delivery_store
         except ImportError:
             logger.error("[小金毛生活] 无法载入可靠投递账本，发送链暂停恢复")
             return
