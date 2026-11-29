@@ -4147,6 +4147,17 @@ class XiaojinmaoLifePlugin(Star):
             )
             return ""
 
+        salutation = re.sub(r"[\s，。！？、,.!?…~～]+", "", repaired)
+        greeting = salutation.removeprefix(target_name).removesuffix(target_name)
+        if self._BARE_OWNER_CALL.fullmatch(salutation) or greeting.casefold() in {
+            "", "你好", "您好", "嗨", "嘿", "哈喽", "哈啰", "喂", "hi", "hey", "hello",
+        }:
+            report["rewrite_reason"] = "rewrite_salutation_only"
+            logger.info(
+                "[小金毛生活] 主动文案质量重写只剩称呼或招呼(%s): %s", umo[:20], reason
+            )
+            return ""
+
         repaired_ok, repaired_reason = self._proactive_text_has_value(umo, repaired)
         if repaired_ok:
             repaired_ok, repaired_reason = self._proactive_text_respects_provenance(
